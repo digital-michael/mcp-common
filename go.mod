@@ -3,7 +3,7 @@ module github.com/digital-michael/mcp-common
 go 1.25.5
 
 require (
-	github.com/digital-michael/config-core v0.0.0-20261125124824-edea68a2c53d
+	github.com/digital-michael/config-core v0.0.0-20261205181538-1fd351a60822
 	github.com/mark3labs/mcp-go v0.57.0
 )
 
