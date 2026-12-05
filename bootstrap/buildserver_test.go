@@ -15,10 +15,12 @@ func wiringRegistry() *registry.Registry {
 	r := registry.New()
 	add := func(name, domain string, tier registry.Tier) {
 		r.Add(registry.ToolDef{
-			Tool:    mcp.NewTool(name, mcp.WithDescription("test tool "+name)),
-			Handler: func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) { return mcp.NewToolResultText(name), nil },
-			Domain:  domain,
-			Tier:    tier,
+			Tool: mcp.NewTool(name, mcp.WithDescription("test tool "+name)),
+			Handler: func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+				return mcp.NewToolResultText(name), nil
+			},
+			Domain: domain,
+			Tier:   tier,
 		})
 	}
 	add("sys_one", "system", registry.TierLocal)

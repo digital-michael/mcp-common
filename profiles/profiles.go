@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	configcore "github.com/digital-michael/config-core"
+
+	"github.com/digital-michael/mcp-common/pathguard"
 )
 
 // EnvDir overrides the profiles directory.
@@ -212,27 +214,8 @@ func ProtectedDirs() []string {
 	return dirs
 }
 
-// canonical resolves symlinks as far as the path exists, so a link into a protected folder is seen for what it is, and a path
-// that does not exist yet (a write target) is judged by where it would be.
-func canonical(p string) string {
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return filepath.Clean(p)
-	}
-	rest := ""
-	cur := abs
-	for {
-		if real, err := filepath.EvalSymlinks(cur); err == nil {
-			return filepath.Join(real, rest)
-		}
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			return abs
-		}
-		rest = filepath.Join(filepath.Base(cur), rest)
-		cur = parent
-	}
-}
+// canonical is pathguard.Canonical: the one place a path is resolved for a guard.
+func canonical(p string) string { return pathguard.Canonical(p) }
 
 // Protected reports whether p is, or lies inside, a protected folder. File tools call it on every path they are given and
 // refuse the path, whatever workspace roots are open: the values in those files are for the program that reads them, and a
