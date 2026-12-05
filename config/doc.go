@@ -1,8 +1,9 @@
 // Package config reads which tool domains are switched on.
 //
-// LoadEnabled returns an on or off flag for each domain name given, read from the environment
-// variable MCP_TOOLS_<DOMAIN> in upper case. An unset or malformed value means enabled, so a
-// forgotten variable never silently removes a domain.
+// Enabled says whether one group is on, and LoadEnabled does so for a list of domains, read from
+// the environment variable MCP_TOOLS_<DOMAIN> in upper case. An unset or malformed value means
+// enabled, so a forgotten variable never silently removes a domain. OptIn is the same switch for
+// a group that is off unless asked for: unset or malformed means off.
 //
 // # Goals
 //
@@ -19,5 +20,5 @@
 //
 // Owns: the MCP_TOOLS_<DOMAIN> convention and its default.
 // Depends on: the standard library only.
-// Used by: bootstrap.
+// Used by: bootstrap, and every server that keeps its own list of groups (mcp-local).
 package config

@@ -58,14 +58,20 @@ func Run(name, version, family, scope string, allowedTiers []registry.Tier, reg 
 	}
 }
 
-func runServer(name, version, family, scope string, allowedTiers []registry.Tier, reg *registry.Registry, domains []string) {
+// buildServer is the composition root: it reads which groups are on and registers only the tools of those groups, and of the tiers
+// this binary allows, with an MCP server. Kept apart from runServer so a test can list what a given environment would serve.
+func buildServer(name, version, family, scope string, allowedTiers []registry.Tier, reg *registry.Registry, domains []string) *server.MCPServer {
 	enabled := config.LoadEnabled(domains)
 	s := server.NewMCPServer(name, version,
 		server.WithToolCapabilities(false),
 		server.WithRecovery(),
 	)
 	reg.RegisterWithServer(s, family, scope, allowedTiers, enabled)
+	return s
+}
 
+func runServer(name, version, family, scope string, allowedTiers []registry.Tier, reg *registry.Registry, domains []string) {
+	s := buildServer(name, version, family, scope, allowedTiers, reg, domains)
 	if err := server.ServeStdio(s); err != nil {
 		fmt.Fprintln(os.Stderr, "server error:", err)
 		os.Exit(1)
