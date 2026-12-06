@@ -10,6 +10,7 @@ import (
 // and the policy file consulted. A server prints it for `-features`, so a script (the placement document, the gateway check) asks the
 // resolver itself instead of reading the inputs and guessing. It carries no secret: names, states, sources.
 type Explanation struct {
+	Place    string                `json:"place"`
 	Policy   PolicyFile            `json:"policy"`
 	States   []featurecore.State   `json:"states"`
 	Problems []featurecore.Problem `json:"problems"`
@@ -24,6 +25,7 @@ type PolicyFile struct {
 // Explain returns the decision in the shape a script reads. States are in id order (the resolver's order); Problems is never null.
 func (r Result) Explain() Explanation {
 	e := Explanation{
+		Place:    r.Place,
 		Policy:   PolicyFile{Path: r.PolicyPath, Found: r.PolicyFound},
 		States:   r.Resolution.States,
 		Problems: r.Problems,

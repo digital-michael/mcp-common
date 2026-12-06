@@ -15,6 +15,17 @@ import (
 // FEATURES_DEFAULT. With no file and no variable, the default is off.
 var DefaultVar = configcore.PhotonDatum.EnvPrefix + "FEATURES_DEFAULT"
 
+// PlaceVar is the variable that says where this deployment runs: "local" (a person's own machine, the default) or "hosted" (a shared
+// gateway run for members). A hosted deployment never serves the groups its binary lists in Options.HostedDeny, whatever else says.
+// Anything other than local or hosted is reported and treated as hosted, so a typo closes the workstation groups instead of opening them.
+var PlaceVar = configcore.PhotonDatum.EnvPrefix + "PLACE"
+
+// The places a deployment can be.
+const (
+	PlaceLocal  = "local"
+	PlaceHosted = "hosted"
+)
+
 // Namespace is the provider the group features belong to: the layout root, so a policy file may qualify a name ("photon-datum:mcp.ledger").
 var Namespace = configcore.PhotonDatum.Root
 
@@ -23,6 +34,9 @@ type Options struct {
 	// OptIn names the groups that are turned on only by an exact name (maturity opt-in): the deployment switch for the group set to
 	// true, or the group's own name in the policy file. A "*" in the policy file or the default never turns them on.
 	OptIn []string
+	// HostedDeny names the groups that must never be served by a hosted deployment (the workstation bundle, D-044, and version control).
+	// It is a fact about the binary's tools, fixed in code. In a local deployment it has no effect.
+	HostedDeny []string
 }
 
 // Result is what Resolve decided.
@@ -33,6 +47,8 @@ type Result struct {
 	Resolution featurecore.Resolution
 	// Problems are things wrong in the inputs: a malformed switch, a refused policy file. A problem never turns a group on.
 	Problems []featurecore.Problem
+	// Place is where the deployment runs (PlaceLocal or PlaceHosted), as decided from PlaceVar.
+	Place string
 	// PolicyPath is the policy file consulted, and PolicyFound says whether it exists.
 	PolicyPath  string
 	PolicyFound bool
@@ -74,6 +90,17 @@ func Resolve(groups []string, o Options) Result {
 		features = append(features, featurecore.Feature{ID: id, Maturity: m})
 	}
 	res := Result{Enabled: make(map[string]bool, len(groups))}
+	res.Place = PlaceLocal
+	if val, set := os.LookupEnv(PlaceVar); set && strings.TrimSpace(val) != "" {
+		switch strings.ToLower(strings.TrimSpace(val)) {
+		case PlaceLocal:
+		case PlaceHosted:
+			res.Place = PlaceHosted
+		default:
+			res.Place = PlaceHosted
+			res.Problems = append(res.Problems, featurecore.Problem{Kind: featurecore.ProblemBadValue, Source: PlaceVar, Detail: fmt.Sprintf("%q is not local or hosted; treated as hosted", val)})
+		}
+	}
 	r, err := featurecore.New(Namespace, features)
 	if err != nil { // a group name that is not a valid id: nothing is on
 		res.Problems = append(res.Problems, featurecore.Problem{Kind: featurecore.ProblemMalformedName, Source: "groups", Detail: err.Error()})
@@ -107,6 +134,14 @@ func Resolve(groups []string, o Options) Result {
 		res.PolicyFound = policy.Present
 		res.Problems = append(res.Problems, problems...)
 		in.Choices = append(in.Choices, policy.Choice())
+	}
+
+	if res.Place == PlaceHosted && len(o.HostedDeny) > 0 {
+		var names []string
+		for _, g := range o.HostedDeny {
+			names = append(names, featureID(g))
+		}
+		in.Ceilings = append(in.Ceilings, featurecore.Ceiling{Source: PlaceVar + "=" + PlaceHosted, Kind: featurecore.Deny, Names: names})
 	}
 
 	in.Default = featurecore.Default{Source: "built-in default (off)"}
@@ -154,7 +189,7 @@ func (r Result) Report() string {
 		policy = r.PolicyPath
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "features: on [%s]; off [%s]; policy file: %s", strings.Join(on, " "), strings.Join(off, ", "), policy)
+	fmt.Fprintf(&b, "features: on [%s]; off [%s]; policy file: %s; place: %s", strings.Join(on, " "), strings.Join(off, ", "), policy, r.Place)
 	var unknown []string
 	for _, p := range r.Problems {
 		if p.Kind == featurecore.ProblemUnknownName {
