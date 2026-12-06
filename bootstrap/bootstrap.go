@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"text/tabwriter"
@@ -24,9 +25,9 @@ import (
 // tier allow-list for its BuildScope (see registry.RegisterWithServer's doc
 // comment -- typically declared alongside BuildScope in the caller's own
 // scope_*.go files); domains is the full list of domain names this binary
-// knows about, used to load MCP_TOOLS_<GROUP> enablement via
-// config.LoadEnabled regardless of which domains actually have any tools
-// registered yet.
+// knows about, decided by config.Resolve (MCP_TOOLS_<GROUP>, the policy file
+// and the default; off when nothing turns a group on) whether or not any tools
+// are registered in it yet.
 func Run(name, version, family, scope string, allowedTiers []registry.Tier, reg *registry.Registry, domains []string) {
 	showHelp := flag.Bool("help", false, "Show usage, or detailed help for a specific tool (with -help <tool>)")
 	showVersion := flag.Bool("version", false, "Print name and version")
@@ -58,15 +59,40 @@ func Run(name, version, family, scope string, allowedTiers []registry.Tier, reg 
 	}
 }
 
-// buildServer is the composition root: it reads which groups are on and registers only the tools of those groups, and of the tiers
-// this binary allows, with an MCP server. Kept apart from runServer so a test can list what a given environment would serve.
+// logw is where a server reports which groups are on and why. It is standard error: standard output is the protocol.
+var logw io.Writer = os.Stderr
+
+// groupsOf is every group the server must decide: the ones the binary lists, and any group a registered tool belongs to, so a tool
+// whose group the binary forgot to list is decided too (and is off, like any group no input turns on) instead of slipping through.
+func groupsOf(reg *registry.Registry, domains []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(d string) {
+		if !seen[d] {
+			seen[d] = true
+			out = append(out, d)
+		}
+	}
+	for _, d := range domains {
+		add(d)
+	}
+	for _, def := range reg.Describe() {
+		add(def.Domain)
+	}
+	return out
+}
+
+// buildServer is the composition root: it decides which groups are on (see config.Resolve) and registers only the tools of those
+// groups, and of the tiers this binary allows, with an MCP server. Kept apart from runServer so a test can list what a given
+// environment would serve. The decision and its reasons go to the server's log.
 func buildServer(name, version, family, scope string, allowedTiers []registry.Tier, reg *registry.Registry, domains []string) *server.MCPServer {
-	enabled := config.LoadEnabled(domains)
+	res := config.Resolve(groupsOf(reg, domains), config.Options{})
+	fmt.Fprintln(logw, name+" "+res.Report())
 	s := server.NewMCPServer(name, version,
 		server.WithToolCapabilities(false),
 		server.WithRecovery(),
 	)
-	reg.RegisterWithServer(s, family, scope, allowedTiers, enabled)
+	reg.RegisterWithServer(s, family, scope, allowedTiers, res.Enabled)
 	return s
 }
 

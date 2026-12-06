@@ -37,7 +37,7 @@ The dependency direction is one way: consumers import this module, and this modu
 |---|---|
 | `registry` | `ToolDef`, tiers, reach, access classification and the registry that registers, filters and stamps tools |
 | `bootstrap` | the shared command line and stdio server start-up (`-version`, `-list-tools`, `-help`, `-run`) |
-| `config` | domain switches from `MCP_TOOLS_<DOMAIN>` |
+| `config` | which tool groups are on: `MCP_TOOLS_<DOMAIN>`, the policy file and a default, resolved by feature-core; off unless an input turns a group on |
 | `buildinfo` | version and build id set by linker flags, and a ready-made `version` tool |
 | `slots` | how many model requests are served at once, from `DATUM_MODEL_SLOTS` and the machine's memory |
 | `profiles` | named credential profiles (0600 JSON files) a tool reads at call time: environment first, then the profile, else a "not configured" error that tells a model how to ask the user without exposing a value |
