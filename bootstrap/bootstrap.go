@@ -33,6 +33,7 @@ func Run(name, version, family, scope string, allowedTiers []registry.Tier, reg 
 	showVersion := flag.Bool("version", false, "Print name and version")
 	listTools := flag.Bool("list-tools", false, "List every registered tool")
 	runTool := flag.String("run", "", "Run a tool directly by name, bypassing the MCP transport")
+	explain := flag.Bool("features", false, "Print which tool groups are on and the input that decided each, as JSON, then exit")
 	flag.Usage = func() { usage(name) }
 	flag.Parse()
 
@@ -43,6 +44,11 @@ func Run(name, version, family, scope string, allowedTiers []registry.Tier, reg 
 		fmt.Printf("%s %s\n", name, version)
 	case *listTools:
 		printTools(reg)
+	case *explain:
+		if err := explainFeatures(os.Stdout, reg, domains); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
 	case *runTool != "":
 		if err := runToolCmd(reg, *runTool, positional); err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)
@@ -57,6 +63,17 @@ func Run(name, version, family, scope string, allowedTiers []registry.Tier, reg 
 	default:
 		runServer(name, version, family, scope, allowedTiers, reg, domains)
 	}
+}
+
+// explainFeatures writes the decision for every group of the server as JSON (config.Explanation): the same decision the server would
+// serve by, from the same inputs, so a script asks the resolver instead of reading the inputs itself.
+func explainFeatures(w io.Writer, reg *registry.Registry, domains []string) error {
+	raw, err := config.Resolve(groupsOf(reg, domains), config.Options{}).ExplainJSON()
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(raw)
+	return err
 }
 
 // logw is where a server reports which groups are on and why. It is standard error: standard output is the protocol.

@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
@@ -142,5 +143,37 @@ func TestBuildServerReadsThePolicyFile(t *testing.T) {
 	both := []registry.Tier{registry.TierLocal, registry.TierMembership}
 	if got, want := served(t, both, []string{"system", "ledger"}), []string{"led_member", "led_one"}; !equal(got, want) {
 		t.Errorf("policy names ledger: served %v, want %v", got, want)
+	}
+}
+
+// -features prints the decision the server would serve by, for the groups it lists and the groups its tools belong to.
+func TestExplainFeaturesPrintsTheDecisionTheServerServesBy(t *testing.T) {
+	quiet(t)
+	t.Setenv("MCP_TOOLS_SYSTEM", "true")
+	var out bytes.Buffer
+	if err := explainFeatures(&out, wiringRegistry(), []string{"system"}); err != nil {
+		t.Fatal(err)
+	}
+	var e struct {
+		States []struct {
+			ID string
+			On bool
+		}
+	}
+	if err := json.Unmarshal(out.Bytes(), &e); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, out.String())
+	}
+	on := map[string]bool{}
+	for _, s := range e.States {
+		on[s.ID] = s.On
+	}
+	if len(on) != 2 || !on["mcp.system"] || on["mcp.ledger"] {
+		t.Errorf("system named, ledger only registered: %v", on)
+	}
+	both := []registry.Tier{registry.TierLocal, registry.TierMembership}
+	for _, name := range served(t, both, []string{"system"}) {
+		if !strings.HasPrefix(name, "sys_") {
+			t.Errorf("the explanation said ledger is off, yet the server serves %s", name)
+		}
 	}
 }
