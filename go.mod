@@ -4,7 +4,7 @@ go 1.25.5
 
 require (
 	github.com/digital-michael/config-core v0.0.0-20261205181538-1fd351a60822
-	github.com/digital-michael/feature-core v0.0.0-20261205181538-178eff80fa62
+	github.com/digital-michael/feature-core v0.0.0-20261206124839-37a81029f3fa
 	github.com/mark3labs/mcp-go v0.57.0
 )
 
