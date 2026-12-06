@@ -17,7 +17,8 @@ var DefaultVar = configcore.PhotonDatum.EnvPrefix + "FEATURES_DEFAULT"
 
 // PlaceVar is the variable that says where this deployment runs: "local" (a person's own machine, the default) or "hosted" (a shared
 // gateway run for members). A hosted deployment never serves the groups its binary lists in Options.HostedDeny, whatever else says.
-// Anything other than local or hosted is reported and treated as hosted, so a typo closes the workstation groups instead of opening them.
+// Unset, empty, or anything other than local or hosted is local (operator, 2026-12-06): a deployment is local unless it says it is hosted.
+// A value that is neither is reported, so a misspelt "hosted" is visible in the log and in -features.
 var PlaceVar = configcore.PhotonDatum.EnvPrefix + "PLACE"
 
 // The places a deployment can be.
@@ -97,8 +98,7 @@ func Resolve(groups []string, o Options) Result {
 		case PlaceHosted:
 			res.Place = PlaceHosted
 		default:
-			res.Place = PlaceHosted
-			res.Problems = append(res.Problems, featurecore.Problem{Kind: featurecore.ProblemBadValue, Source: PlaceVar, Detail: fmt.Sprintf("%q is not local or hosted; treated as hosted", val)})
+			res.Problems = append(res.Problems, featurecore.Problem{Kind: featurecore.ProblemBadValue, Source: PlaceVar, Detail: fmt.Sprintf("%q is not local or hosted; treated as local", val)})
 		}
 	}
 	r, err := featurecore.New(Namespace, features)

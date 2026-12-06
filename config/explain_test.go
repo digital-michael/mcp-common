@@ -128,12 +128,12 @@ func TestHostedPlaceDeniesTheListedGroupsWhateverElseSays(t *testing.T) {
 			t.Errorf("a binary that lists nothing is not restricted: %v", r.Enabled)
 		}
 	})
-	t.Run("a place that is not local or hosted is reported and closes the listed groups", func(t *testing.T) {
+	t.Run("a place that is not local or hosted is reported and is local", func(t *testing.T) {
 		cfg := reset(t)
 		everythingNamed(t, cfg)
 		t.Setenv(PlaceVar, "cloud")
 		r := Resolve(groups, deny)
-		if r.Place != PlaceHosted || on(r)["ide"] {
+		if r.Place != PlaceLocal || !on(r)["ide"] {
 			t.Errorf("place %q, enabled %v", r.Place, r.Enabled)
 		}
 		found := false
